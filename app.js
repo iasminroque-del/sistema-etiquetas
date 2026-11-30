@@ -86,8 +86,7 @@ body,main{background:white;padding:0;margin:0;display:block}
  </select>
  <div class="passo"><span>5</span>Quantidade de etiquetas</div>
  <input id="copias" type="number" min="1" max="500" value="1">
- <div class="passo"><span>6</span>Impressora</div>
- <select id="impressora"><option value="">Carregando impressoras...</option></select>
+ <div class="desc">Ao clicar em <b>Imprimir</b>, escolha a impressora da sua linha na janela que abrir.</div>
  <div class="msg" id="msg"></div>
  <button class="btn-print" id="btnImprimir" type="button" disabled>Imprimir</button>
 </section>
@@ -332,7 +331,7 @@ function t2(x,y,tam,conteudo,peso,esc,alinhar){
  return '<text transform="translate('+x+','+y+') scale('+(esc||1)+',1)" x="0" y="0" font-size="'+tam+'" font-family="'+ARIAL+'"'
   +' font-weight="'+(peso||"normal")+'" fill="#000"'+(alinhar?' text-anchor="'+alinhar+'"':'')+'>'+String(conteudo)+'</text>';
 }
-const LETRA_ANO={2024:"M",2025:"N",2026:"P"};
+const LETRA_ANO={2024:"M",2025:"N",2026:"P",2027:"Q"};
 const LETRA_DIA={"1":"ADGMQUX","2":"BEJNRVY","3":"CFKPTWZ"};
 function semanaISO(d){
  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
@@ -396,6 +395,10 @@ function folhaINMETRO(etqs){
  });
  return '<div class="etq pag" style="width:'+PW+'mm;height:'+PH+'mm"><svg viewBox="0 0 '+PW+' '+PH+'" style="width:'+PW+'mm;height:'+PH+'mm;display:block">'+g+'</svg></div>';
 }
+const MODELOS = {
+ gmHolo:  { papelW: 75,        papelH: 50,    porLinha: 1,           desenhar: etiquetaGM },
+ inmetro: { papelW: INM_PAPEL, papelH: INM_W, porLinha: INM_COLUNAS, desenhar: etiquetaINMETRO, folha: folhaINMETRO }
+};
 function atualizarPreview(){
  const t=tipoAtual(), prod=produtoAtual();
  const qtd=parseInt(el("quantidade").value,10);
@@ -413,50 +416,37 @@ function atualizarPreview(){
  if(el("quantidade").value && !(qtd>0)) erro="Quantidade de peças inválida.";
  if(el("copias").value && !(copias>=1 && copias<=500)) erro="Quantidade de etiquetas deve ser entre 1 e 500.";
  el("msg").textContent=erro;
- el("btnImprimir").disabled = !(prod && qtd>0 && copias>=1 && copias<=500 && el("impressora").value && !erro);
+ el("btnImprimir").disabled = !(prod && qtd>0 && copias>=1 && copias<=500 && !erro);
  if(prod && qtd>0){
-  const n=Math.min(Math.max(copias||1,1),500);
-  let html="", W, H;
-  if(t.layout==="gmHolo"){
-     html=etiquetaGM(prod.pn,prod.info,qtdTxt).repeat(n); W=75; H=50;
+    const n=Math.min(Math.max(copias||1,1),500);
+  const m=MODELOS[t.layout];
+  let html="";
+  if(m.porLinha===1){
+   html=m.desenhar(prod.pn,prod.info,qtdTxt).repeat(n);
   } else {
-    const e=etiquetaINMETRO(prod.pn,prod.info,qtdTxt);
-   for(let i=0;i<n;i+=INM_COLUNAS){
-    const lista=[]; for(let c=0;c<INM_COLUNAS;c++) lista.push(e);
-    html+=folhaINMETRO(lista);
+   const e=m.desenhar(prod.pn,prod.info,qtdTxt);
+   for(let i=0;i<n;i+=m.porLinha){
+    const lista=[];
+    for(let c=0;c<m.porLinha && i+c<n;c++) lista.push(e);
+    html+=m.folha(lista);
    }
-   W=INM_PAPEL; H=INM_W;
   }
   el("preview").innerHTML=html;
-  el("pageSize").textContent="@page{size:"+W+"mm "+H+"mm;margin:0}";
+  el("pageSize").textContent="@page{size:"+m.papelW+"mm "+m.papelH+"mm;margin:0}";
  } else {
   el("preview").innerHTML='<div class="vazio">Preencha os campos para visualizar a etiqueta</div>';
  }
 }
 el("cliente").addEventListener("change",atualizarTipos);
 el("tipo").addEventListener("change",atualizarProdutos);
-["produto","quantidade","copias","impressora","turno"].forEach(function(id){
+["produto","quantidade","copias","turno"].forEach(function(id){
  el(id).addEventListener("input",atualizarPreview);
  el(id).addEventListener("change",atualizarPreview);
 });
 el("btnImprimir").addEventListener("click",function(){ atualizarPreview(); window.print(); });
 setInterval(function(){ el("dataHora").textContent=new Date().toLocaleString("pt-BR"); },1000);
 /* IMPRESSORAS DO COMPUTADOR */
-const IMPRESSORAS_PADRAO = ["Zebra Linha 1", "Zebra Linha 2"];
-function carregarImpressoras(){
- fetch("/impressoras").then(function(r){ return r.json(); }).then(function(d){
-  preencherImpressoras((d.impressoras && d.impressoras.length) ? d.impressoras : IMPRESSORAS_PADRAO);
- }).catch(function(){ preencherImpressoras(IMPRESSORAS_PADRAO); });
-}
-function preencherImpressoras(lista){
- const salva=localStorage.getItem("impressoraEtiquetas");
- el("impressora").innerHTML='<option value="">Selecione a impressora</option>'+lista.map(function(n){
-  return '<option value="'+n+'"'+(n===salva?' selected':'')+'>'+n+'</option>';
- }).join("");
- atualizarPreview();
-}
-el("impressora").addEventListener("change",function(){ localStorage.setItem("impressoraEtiquetas", el("impressora").value); });
-window.onload=function(){ carregarClientes(); carregarImpressoras(); };
+window.onload=function(){ carregarClientes(); };
 </script>
 </body>
 </html>
